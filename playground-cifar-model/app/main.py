@@ -10,6 +10,7 @@ Le modele (EfficientNetB5, ~97.9 %) est charge paresseusement au premier appel.
 """
 from __future__ import annotations
 
+import hmac
 import io
 import os
 import mimetypes
@@ -114,6 +115,15 @@ def post_score(s: ScoreIn):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+def _require_reset_token(x_reset_token: str | None) -> None:
+    """Refuse (403) si LB_RESET_TOKEN n'est pas configure ou ne correspond pas.
+    Comparaison a temps constant pour ne pas divulguer le token par timing."""
+    token = os.environ.get("LB_RESET_TOKEN")
+    if not token or not x_reset_token or not hmac.compare_digest(
+            x_reset_token.encode(), token.encode()):
+        raise HTTPException(status_code=403, detail="token invalide")
+
+
 @app.delete("/api/leaderboard")
 def reset_leaderboard(game: str | None = None, name: str | None = None,
                       purge: str | None = None,
@@ -121,9 +131,7 @@ def reset_leaderboard(game: str | None = None, name: str | None = None,
     """Vide un classement (ou tous), supprime un pseudo precis (?name=), ou
     (?purge=cheat) nettoie scores forges + dessins couleur unie et restaure
     l'historique. Protege par le token LB_RESET_TOKEN."""
-    token = os.environ.get("LB_RESET_TOKEN")
-    if not token or x_reset_token != token:
-        raise HTTPException(status_code=403, detail="token invalide")
+    _require_reset_token(x_reset_token)
     if purge == "cheat":
         return {"ok": True, "purge": lb.purge_cheaters()}
     lb.reset(game, name)
@@ -135,9 +143,7 @@ def rename_player(old: str, new: str,
                   x_reset_token: str | None = Header(default=None)):
     """Renomme un pseudo dans tous les classements et l'historique.
     Protege par le token LB_RESET_TOKEN."""
-    token = os.environ.get("LB_RESET_TOKEN")
-    if not token or x_reset_token != token:
-        raise HTTPException(status_code=403, detail="token invalide")
+    _require_reset_token(x_reset_token)
     return {"ok": True, **lb.rename(old, new)}
 
 

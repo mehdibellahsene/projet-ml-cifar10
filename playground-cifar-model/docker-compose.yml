@@ -7,7 +7,8 @@ services:
     environment:
       - PORT=${PUBLIC_PORT:-8771}
       - LB_PATH=/srv/lbdata/leaderboard.json
-      - LB_RESET_TOKEN=${LB_RESET_TOKEN:-reset-ml-bmr-2026}
+      # Aucun defaut : sans LB_RESET_TOKEN, les routes admin du classement repondent 403.
+      - LB_RESET_TOKEN=${LB_RESET_TOKEN:-}
     ports:
       - "${PUBLIC_PORT:-8771}:${PUBLIC_PORT:-8771}"
     volumes:
